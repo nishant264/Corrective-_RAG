@@ -22,7 +22,8 @@ from langchain_community.tools import TavilySearchResults
 from langchain_community.vectorstores import Qdrant
 from langchain_core.output_parsers import StrOutputParser
 from langchain_core.prompts import PromptTemplate
-from langchain_google_genai import ChatGoogleGenerativeAI, GoogleGenerativeAIEmbeddings
+from langchain_groq import ChatGroq
+from langchain_huggingface import HuggingFaceEmbeddings
 from langgraph.graph import END, StateGraph
 from pydantic import BaseModel, Field
 from langchain.output_parsers import PydanticOutputParser
@@ -351,9 +352,9 @@ def grade_documents(state):
     question = state_dict["question"]
     documents = state_dict["documents"]
 
-    llm = ChatGoogleGenerativeAI(
-        model="models/gemini-2.5-flash",
-        google_api_key=st.session_state.google_api_key,
+    llm = ChatGroq(
+        model="llama-3.3-70b-versatile",
+        groq_api_key=st.session_state.groq_api_key,
         temperature=0,
         max_tokens=1000,
     )
@@ -418,9 +419,9 @@ Return only the improved question with no additional text:""",
         input_variables=["question"],
     )
 
-    llm = ChatGoogleGenerativeAI(
-        model="models/gemini-2.5-flash",
-        google_api_key=st.session_state.google_api_key,
+    llm = ChatGroq(
+        model="llama-3.3-70b-versatile",
+        groq_api_key=st.session_state.groq_api_key,
         temperature=0,
         max_tokens=1000,
     )
@@ -505,9 +506,9 @@ Important rules:
         partial_variables={"format_instructions": parser.get_format_instructions()},
     )
 
-    llm = ChatGoogleGenerativeAI(
-        model="models/gemini-2.5-flash",
-        google_api_key=st.session_state.google_api_key,
+    llm = ChatGroq(
+        model="llama-3.3-70b-versatile",
+        groq_api_key=st.session_state.groq_api_key,
         temperature=0,
         max_tokens=2000,
     )
@@ -636,12 +637,11 @@ def index_document(docs: List[Document]) -> bool:
 
         client.create_collection(
             collection_name=collection_name,
-            vectors_config=VectorParams(size=768, distance=Distance.COSINE),
+            vectors_config=VectorParams(size=384, distance=Distance.COSINE),
         )
 
-        embeddings = GoogleGenerativeAIEmbeddings(
-            model="models/gemini-embedding-001",
-            google_api_key=st.session_state.google_api_key,
+        embeddings = HuggingFaceEmbeddings(
+            model_name="all-MiniLM-L6-v2",
         )
 
         vectorstore = Qdrant(
@@ -697,7 +697,7 @@ def render_pipeline_step(step_id: str, label: str, desc: str, status: str):
 
 if "initialized" not in st.session_state:
     st.session_state.initialized = True
-    st.session_state.google_api_key = os.getenv("GOOGLE_API_KEY", "")
+    st.session_state.groq_api_key = os.getenv("GROQ_API_KEY", "")
     st.session_state.tavily_api_key = os.getenv("TAVILY_API_KEY", "")
     st.session_state.vectorstore_ready = False
     st.session_state.retriever = None
@@ -713,13 +713,13 @@ if "initialized" not in st.session_state:
 with st.sidebar:
     st.markdown("### ⚙️ Configuration")
 
-    with st.expander("🔑 API Keys", expanded=not st.session_state.google_api_key):
-        st.session_state.google_api_key = st.text_input(
-            "Google Gemini API Key",
-            value=st.session_state.google_api_key,
+    with st.expander("🔑 API Keys", expanded=not st.session_state.groq_api_key):
+        st.session_state.groq_api_key = st.text_input(
+            "Groq API Key",
+            value=st.session_state.groq_api_key,
             type="password",
-            help="Required: Used for embeddings + LLM (Gemini Flash). Get one free at aistudio.google.com",
-            placeholder="AIzaSy...",
+            help="Required: Used for LLM (Llama 3.3 70B via Groq). Get one free at console.groq.com",
+            placeholder="gsk_...",
         )
         st.session_state.tavily_api_key = st.text_input(
             "Tavily API Key (optional)",
@@ -757,7 +757,7 @@ with st.sidebar:
         "🚀 Index Document",
         type="primary",
         use_container_width=True,
-        disabled=not st.session_state.google_api_key,
+        disabled=False,
     )
 
     if index_button:
@@ -877,12 +877,12 @@ with st.expander("🏗️ Pipeline Architecture", expanded=False):
         <div class="arch-card">
             <div class="arch-icon">📥</div>
             <div class="arch-title">Vector Retrieval</div>
-            <div class="arch-desc">Qdrant in-memory + Gemini embeddings</div>
+            <div class="arch-desc">Qdrant in-memory + HuggingFace embeddings</div>
         </div>
         <div class="arch-card">
             <div class="arch-icon">🧪</div>
             <div class="arch-title">LLM Grading</div>
-            <div class="arch-desc">Gemini Flash judges relevance per doc</div>
+            <div class="arch-desc">Groq (Llama 3.3 70B) judges relevance per doc</div>
         </div>
         <div class="arch-card">
             <div class="arch-icon">✏️</div>
@@ -1079,7 +1079,7 @@ elif not run_pipeline and not st.session_state.pipeline_running:
 st.markdown("---")
 st.markdown(
     "<div style='text-align:center;color:#64748b;font-size:0.75rem;'>"
-    "Built with LangGraph · Qdrant · Gemini Flash · Streamlit · Pydantic · "
+    "Built with LangGraph · Qdrant · Groq (Llama 3.3 70B) · HuggingFace · Streamlit · Pydantic · "
     "<a href='https://github.com/langchain-ai/langgraph' style='color:#60a5fa;' target='_blank'>LangGraph</a>"
     "</div>",
     unsafe_allow_html=True,
